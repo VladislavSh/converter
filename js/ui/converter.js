@@ -6,7 +6,7 @@ import { currencyName } from '../core/names.js';
 import { switchSource } from '../core/currency-list.js';
 import { DEFAULT_SIDE, RATE_SIDES } from '../core/rate-sources.js';
 import { applyPastedAmount, parsePastedAmount } from '../core/pasted-amount.js';
-import { converterShareText } from '../core/share-text.js';
+import { bothSidesText, converterShareText } from '../core/share-text.js';
 import { badgeHtml } from './badge.js';
 import { $, $$, ICONS, copyText, escapeHtml, replayAnimation, setTicking } from './dom.js';
 
@@ -15,6 +15,8 @@ const HERO_SIZES = [[7, 'xl'], [10, 'l'], [14, 'm'], [Infinity, 's']];
 const RESULT_SIZES = [[11, 'l'], [15, 'm'], [Infinity, 's']];
 const SIDE_SIZES = [[9, 'l'], [12, 'm'], [Infinity, 's']]; // half a row each
 const sizeFor = (length, sizes) => sizes.find(([max]) => length <= max)[1];
+
+const COPIED_MARK_MS = 1200; // how long a copied sum shows its tick
 
 export function createConverterView(app, { onEditList, keypad }) {
   const el = {
@@ -41,13 +43,19 @@ export function createConverterView(app, { onEditList, keypad }) {
       : `1 ${base} = ${format(one, code)}`; // the row itself names the currency
   }
 
-  /** One price of a bank in a row: "Покупка / 8,35 / 1 USD = 11 970". */
-  const sideHtml = side => `
-    <span class="res__side res__side--${side}" data-side="${side}">
-      <small>${escapeHtml(app.t(side === 'sell' ? 'sideSell' : 'sideBuy'))}</small>
+  const sideName = side => app.t(side === 'sell' ? 'sideSell' : 'sideBuy');
+
+  /** One price of a bank in a row: "Покупка / 8,35 / 1 USD = 11 970". A tap copies that sum. */
+  const sideHtml = code => side => {
+    const label = escapeHtml(app.t('copySide', { side: sideName(side).toLocaleLowerCase(app.locale()), code }));
+    return `
+    <button type="button" class="res__side res__side--${side}" data-side="${side}" data-act="copy-side" aria-label="${label}" title="${label}">
+      <small>${escapeHtml(sideName(side))}</small>
       <b data-role="value">—</b>
       <span class="res__rate" data-role="rate"></span>
-    </span>`;
+      <span class="res__side-copy" aria-hidden="true">${ICONS.copy}${ICONS.check}</span>
+    </button>`;
+  };
 
   /** A currency the bank does not quote, priced by the bank it borrows from: "курс НБУ". */
   const borrowedTag = code => {
@@ -60,18 +68,29 @@ export function createConverterView(app, { onEditList, keypad }) {
   function resultHtml(code, index, twoSided) {
     const { t } = app;
     const name = escapeHtml(currencyName(code, app.state.lang));
-    const body = twoSided
-      ? `
+    if (twoSided) {
+      // The sums are buttons of their own (copy one), so they sit under the row's main button, not in it
+      const copyBoth = escapeHtml(t('copyBoth', { code }));
+      return `
+      <li class="res res--two" data-code="${code}" style="--i:${index}">
+        <div class="res__top">
+          <button type="button" class="res__main" data-act="use" title="${escapeHtml(t('useAsSource', { code }))}">
+            ${badgeHtml(code)}
             <span class="res__head"><span class="res__name">${name}</span><i>${code}</i>${borrowedTag(code)}</span>
-            <span class="res__sides">${RATE_SIDES.map(sideHtml).join('')}</span>`
-      : `
+          </button>
+          <button type="button" class="res__copy" data-act="copy" data-label-both="${copyBoth}" data-label-one="${escapeHtml(t('copyValue', { code }))}" aria-label="${copyBoth}" title="${copyBoth}">${ICONS.copy}</button>
+        </div>
+        <div class="res__sides">${RATE_SIDES.map(sideHtml(code)).join('')}</div>
+      </li>`;
+    }
+    const body = `
             <span class="res__value"><b data-role="value">—</b><i>${code}</i></span>
             <span class="res__meta">
               <span class="res__name">${name}</span>
               <span class="res__rate" data-role="rate"></span>
             </span>`;
     return `
-      <li class="res${twoSided ? ' res--two' : ''}" data-code="${code}" style="--i:${index}">
+      <li class="res" data-code="${code}" style="--i:${index}">
         <button type="button" class="res__main" data-act="use" title="${escapeHtml(t('useAsSource', { code }))}">
           ${badgeHtml(code)}
           <span class="res__body">${body}
@@ -136,7 +155,14 @@ export function createConverterView(app, { onEditList, keypad }) {
       }
       // Both prices of the bank; a currency it does not quote has one price only
       const rates = RATE_SIDES.map(side => rateText(code, side));
-      row.classList.toggle('is-same', rates[0] === rates[1]);
+      const same = rates[0] === rates[1];
+      if (row.classList.contains('is-same') !== same) {
+        row.classList.toggle('is-same', same);
+        const copy = $('.res__copy', row);
+        const label = copy.dataset[same ? 'labelOne' : 'labelBoth'];
+        copy.setAttribute('aria-label', label);
+        copy.title = label;
+      }
       for (const [i, side] of RATE_SIDES.entries()) {
         const cell = $(`[data-side="${side}"]`, row);
         const text = amountIn(code, side);
@@ -288,15 +314,35 @@ export function createConverterView(app, { onEditList, keypad }) {
       focusActiveTab();
       return;
     }
+    const row = button.closest('.res');
     const value = evaluate(app.state.input);
-    const converted = value == null ? null : app.convert(value, app.state.base, code);
+    const sumIn = side => (value == null ? null : app.convert(value, app.state.base, code, side));
+    const twoSums = row.matches('.res--two:not(.is-same)');
+    const sideOf = side => app.t(side === 'sell' ? 'sideSell' : 'sideBuy').toLocaleLowerCase(app.locale());
+
+    // The copy button of a row with two sums copies both, one per line
+    if (button.dataset.act === 'copy' && twoSums) {
+      const [buy, sell] = RATE_SIDES.map(sumIn);
+      const text = bothSidesText({ code, buy, sell, t: app.t, locale: app.locale() });
+      if (!text) return;
+      const copied = await copyText(text);
+      app.toast(copied ? app.t('copiedBoth', { code }) : app.t('copyFailed'));
+      return;
+    }
+
+    // One sum: the tile tapped, or the only sum of the row (sell where the bank has both)
+    const side = button.dataset.act === 'copy-side' ? button.dataset.side : DEFAULT_SIDE;
+    const converted = sumIn(side);
     if (converted == null) return;
     const text = formatAmount(converted, code, { plain: true });
     const copied = await copyText(text);
-    // Of a row with two sums the sell one is copied, the one orders are counted by
-    const row = button.closest('.res');
-    const side = row.matches('.res--two:not(.is-same)') ? ` · ${app.t('sideSell').toLocaleLowerCase(app.locale())}` : '';
-    app.toast(copied ? app.t('copied', { text: `${text} ${code}${side}` }) : app.t('copyFailed'));
+    if (copied && button.dataset.act === 'copy-side') {
+      replayAnimation(button, 'is-copied'); // a tick in the corner for a moment
+      clearTimeout(button.copiedTimer);
+      button.copiedTimer = setTimeout(() => button.classList.remove('is-copied'), COPIED_MARK_MS);
+    }
+    const note = twoSums ? ` · ${sideOf(side)}` : '';
+    app.toast(copied ? app.t('copied', { text: `${text} ${code}${note}` }) : app.t('copyFailed'));
   });
 
   el.edit.addEventListener('click', () => onEditList());

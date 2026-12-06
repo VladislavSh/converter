@@ -131,3 +131,16 @@ export function purchaseShareText({ result, convert, t, locale, rateNote, url })
 
   return [...lines, ...linkBlock(t, url)].join('\n');
 }
+
+/**
+ * Both sums of a converter row for the clipboard, one per line:
+ * "Покупка: 666,81 CNY" / "Продажа: 680 CNY".
+ * @param {{code: string, buy: number|null, sell: number|null, t: Function, locale: string}} args
+ * @returns {string} empty when neither sum is known
+ */
+export function bothSidesText({ code, buy, sell, t, locale }) {
+  return [['sideBuy', buy], ['sideSell', sell]]
+    .filter(([, value]) => value != null && Number.isFinite(value))
+    .map(([key, value]) => `${t(key)}: ${formatAmount(value, code, { locale })} ${code}`)
+    .join('\n');
+}

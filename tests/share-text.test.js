@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { applyDeepLink, buildLink } from '../js/core/deep-link.js';
 import { calcPurchase } from '../js/core/purchase.js';
 import { convert } from '../js/core/rates.js';
-import { breakdownLines, converterShareText, flagEmoji, purchaseShareText } from '../js/core/share-text.js';
+import { formatAmount } from '../js/core/format.js';
+import { bothSidesText, breakdownLines, converterShareText, flagEmoji, purchaseShareText } from '../js/core/share-text.js';
 import { buildState, SHOP_DEFAULTS } from '../js/core/state.js';
 import { translate } from '../js/i18n.js';
 
@@ -157,4 +158,14 @@ test('the screen and the message show the same breakdown', () => {
   assert.deepEqual(lines.filter(line => line.strong).map(line => line.label), ['Итого заказ', 'Спишется с карты']);
   const text = purchaseText({ price: '450', bankPct: '1.5' });
   for (const line of lines) assert.ok(text.includes(`${line.label}: ${plain(line.value)}`), line.label);
+});
+
+test('both sums of a converter row are copied one per line, buy first', () => {
+  const t = key => ({ sideBuy: 'Покупка', sideSell: 'Продажа' }[key]);
+  assert.equal(
+    bothSidesText({ code: 'CNY', buy: 666.81, sell: 680, t, locale: 'ru-RU' }),
+    `Покупка: ${formatAmount(666.81, 'CNY', { locale: 'ru-RU' })} CNY\nПродажа: ${formatAmount(680, 'CNY', { locale: 'ru-RU' })} CNY`
+  );
+  assert.equal(bothSidesText({ code: 'USD', buy: null, sell: 12.5, t, locale: 'ru-RU' }).split('\n').length, 1, 'an unknown sum is left out');
+  assert.equal(bothSidesText({ code: 'USD', buy: null, sell: NaN, t, locale: 'ru-RU' }), '', 'nothing known, nothing to copy');
 });
