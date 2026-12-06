@@ -801,31 +801,49 @@ body:not([data-view="shop"]) .sum-bar { display: none; }
   transition: transform .3s var(--ease), visibility 0s .3s;
 }
 .keypad.is-open { transform: translate(-50%, 0); visibility: visible; transition: transform .3s var(--ease); }
-.keypad__head { display: flex; align-items: center; gap: 12px; min-height: 38px; margin: 0 4px 10px; }
+.keypad.is-dragging { transition: none; }
+/* The top bar: drag it down to close the keypad */
+.keypad__grip { touch-action: none; cursor: grab; margin: -10px -12px 0; padding: 6px 12px 0; }
+.keypad.is-dragging .keypad__grip { cursor: grabbing; }
+.keypad__grab { width: 40px; height: 5px; border-radius: 3px; background: var(--text-3); opacity: .5; margin: 0 auto 6px; transition: opacity .2s, width .3s var(--spring); }
+.keypad.is-dragging .keypad__grab { opacity: .9; width: 52px; }
+.keypad__head { display: flex; align-items: center; gap: 12px; min-height: 40px; margin: 0 0 10px; }
 .keypad__info { flex: 1; min-width: 0; display: grid; }
 .keypad__label, .keypad__preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .keypad__label { font-size: 12px; font-weight: 700; color: var(--text-2); letter-spacing: .02em; }
-.keypad__preview { min-height: 1.3em; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.keypad__preview { min-height: 1.35em; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--link); }
 .keypad__preview.is-error { color: var(--bad); animation: keypad-shake .35s; }
 @keyframes keypad-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-.keypad__done {
-  height: 38px; padding: 0 16px; border-radius: 12px; flex: none;
-  background: var(--input-bg); font-size: 14px; font-weight: 800; touch-action: manipulation;
+.keypad__hide {
+  display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 10px 0 12px; border-radius: 12px; flex: none;
+  background: var(--input-bg); color: var(--text-2); font-size: 13px; font-weight: 700; touch-action: manipulation;
+  transition: transform .12s var(--ease), color .15s;
 }
+.keypad__hide:active { transform: scale(.95); color: var(--text); }
+.keypad__hide svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .keypad__keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .key {
   height: clamp(46px, 7dvh, 58px); border-radius: 16px; display: grid; place-items: center;
   background: var(--input-bg); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums;
+  border: 1px solid transparent;
   touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
-  transition: transform .12s var(--ease), background .15s;
+  transition: transform .12s var(--ease), background .15s, color .15s, border-color .15s;
 }
 .key:active { transform: scale(.94); background: var(--card-hover); }
-.key--fn { color: var(--text-2); font-size: 18px; }
+.key--fn { color: var(--text-2); font-size: 19px; }
 .key--op { color: var(--link); background: rgba(124, 92, 255, .14); font-size: 25px; }
 .key--op:active { background: rgba(124, 92, 255, .26); }
-.key--eq { color: #fff; background: var(--accent); font-size: 26px; }
+/* C is quiet while there is nothing to clear */
+.key--clear { color: var(--text-3); font-size: 18px; font-weight: 800; }
+.key--clear.has-value { color: var(--bad); background: color-mix(in srgb, var(--bad) 13%, transparent); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
+.key--back { color: var(--text); background: rgba(124, 92, 255, .1); border-color: rgba(124, 92, 255, .22); }
+.key--back.is-erasing { color: var(--bad); background: color-mix(in srgb, var(--bad) 15%, transparent); border-color: var(--bad); transform: scale(.94); }
+.key--eq { color: #fff; background: var(--accent); font-size: 28px; font-weight: 800; box-shadow: 0 8px 20px -10px rgba(124, 92, 255, .8); }
 .key--eq:active { background: var(--accent); filter: brightness(1.1); }
+.key--eq svg { width: 28px; height: 28px; stroke-width: 2.8; }
 .key svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* a key that cannot be typed here (a second comma, 5 + + …) shakes instead of doing nothing */
+.key.is-rejected { animation: keypad-shake .3s; }
 /* nothing on the page stays hidden behind the open keypad */
 body.has-keypad .app { padding-bottom: calc(var(--keypad-h, 380px) + 16px); }
 body.has-keypad .toast { bottom: calc(var(--keypad-h, 380px) + 12px); }

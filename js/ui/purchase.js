@@ -314,7 +314,14 @@ export function createPurchaseView(app, { keypad }) {
 
   for (const [input, key] of TEXT_FIELDS) {
     // On touch screens these fields are typed with the calculator keypad
-    keypad.attach(input, key === 'price' ? { label: () => `${app.t('shPrice')}, ${shop().priceCur}` } : {});
+    keypad.attach(input, key === 'price' ? {
+      label: () => `${app.t('shPrice')}, ${shop().priceCur}`,
+      // what goes on the card, so the total is in sight while the keypad covers it
+      hint: () => {
+        const r = calcPurchase(shop(), convert);
+        return r.hasTopup ? `${app.t('sumTopup')}: ${formatMoney(r.topup, r.card, app.locale())} ${r.card}` : '';
+      }
+    } : {});
     input.value = shop()[key];
     input.addEventListener('input', () => {
       const clean = sanitizeExpression(input.value);

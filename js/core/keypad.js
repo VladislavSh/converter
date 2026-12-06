@@ -7,10 +7,14 @@
 
 export const KEYPAD_MAX_LENGTH = 60; // what the app keeps of a typed amount (core/state.js)
 
-/** Keys that change the text ("equals" and "done" are handled by the keypad). */
+/**
+ * Keys that are on the keypad and change the text ("equals" and "done" are
+ * handled by the keypad itself). "00" is there for sums in the thousands;
+ * brackets ("paren") still work when typed, they just have no button.
+ */
 export const EDIT_KEYS = Object.freeze([
-  '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-  'dot', '+', '-', '×', '÷', '%', 'paren', 'back', 'clear'
+  '0', '00', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+  'dot', '+', '-', '×', '÷', '%', 'back', 'clear'
 ]);
 
 const BINARY = ['+', '×', '÷']; // operators that need a number on both sides
@@ -56,6 +60,12 @@ export function applyKey({ value, start, end }, key, { decimal = ',' } = {}) {
   if (to < from) [from, to] = [to, from];
 
   if (key === 'clear') return text === '' ? null : { value: '', caret: 0 };
+  // "00" is two zeros typed one after the other: "0" then "00" stays "0", "5" then "00" is "500"
+  if (key === '00') {
+    const first = applyKey({ value: text, start: from, end: to }, '0', { decimal });
+    if (!first) return null;
+    return applyKey({ value: first.value, start: first.caret, end: first.caret }, '0', { decimal }) ?? first;
+  }
   if (key === 'back') {
     if (from !== to) return result(text.slice(0, from), '', text.slice(to));
     if (from === 0) return null;

@@ -87,10 +87,10 @@ export const MESSAGES = Object.freeze({
     shareSourceBank: 'Курсы: {name} на {date}',
 
     keypadLabel: 'Клавиатура калькулятора',
-    keypadDone: 'Готово',
+    keypadHide: 'Свернуть клавиатуру',
+    keypadHideShort: 'Свернуть',
     keypadError: 'Не получается посчитать',
     keyClear: 'Очистить всё',
-    keyParen: 'Скобка',
     keyPercent: 'Процент',
     keyDivide: 'Разделить',
     keyMultiply: 'Умножить',
@@ -99,6 +99,8 @@ export const MESSAGES = Object.freeze({
     keyDecimal: 'Дробная часть',
     keyBack: 'Стереть',
     keyEquals: 'Посчитать',
+    keyDone: 'Готово',
+    keyDoubleZero: 'Два нуля',
 
     bankBuy: 'Покупка',
     bankSell: 'Продажа',
@@ -304,10 +306,10 @@ export const MESSAGES = Object.freeze({
     shareSourceBank: 'Rates: {name} for {date}',
 
     keypadLabel: 'Calculator keypad',
-    keypadDone: 'Done',
+    keypadHide: 'Hide the keypad',
+    keypadHideShort: 'Hide',
     keypadError: 'Cannot calculate this',
     keyClear: 'Clear all',
-    keyParen: 'Bracket',
     keyPercent: 'Percent',
     keyDivide: 'Divide',
     keyMultiply: 'Multiply',
@@ -316,6 +318,8 @@ export const MESSAGES = Object.freeze({
     keyDecimal: 'Decimal point',
     keyBack: 'Delete',
     keyEquals: 'Calculate',
+    keyDone: 'Done',
+    keyDoubleZero: 'Double zero',
 
     bankBuy: 'Buy',
     bankSell: 'Sell',

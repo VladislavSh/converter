@@ -192,8 +192,11 @@ export function createConverterView(app, { onEditList, keypad }) {
     const tab = event.target.closest('.src-tab');
     if (!tab) return;
     setSource(tab.dataset.code, { keepAmount: true });
-    focusActiveTab();
+    // While the keypad is typing the amount, it stays: switch the currency and go on typing
+    if (keypad.isOpenOn(el.input)) keypad.refresh();
+    else focusActiveTab();
   });
+  keypad.keepOpenOn(el.tabs);
   el.tabs.addEventListener('keydown', event => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (!step) return;
@@ -264,7 +267,15 @@ export function createConverterView(app, { onEditList, keypad }) {
   keypad.attach(el.input, {
     label: () => app.t('amountLabel', { code: app.state.base }),
     format: value => format(value, app.state.base),
-    plain: value => formatAmount(value, app.state.base, { plain: true })
+    plain: value => formatAmount(value, app.state.base, { plain: true }),
+    // the first currency of the list stays in sight while the keypad covers the results
+    hint: () => {
+      const { base, list, input } = app.state;
+      const code = list.find(c => c !== base);
+      const value = evaluate(input);
+      const converted = code && value != null ? app.convert(value, base, code) : null;
+      return converted == null ? '' : `≈ ${format(converted, code)} ${code}`;
+    }
   });
 
   // --- results: tap a row to type in that currency, or copy its value ---

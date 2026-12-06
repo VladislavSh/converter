@@ -35,6 +35,19 @@ test('no leading zeros: "0" then a digit replaces the zero', () => {
   assert.equal(type(keys('0.05')), '0,05', 'and so does a zero after the separator');
 });
 
+test('"00" types two zeros, but never a leading one', () => {
+  assert.equal(type(['5', '00']), '500');
+  assert.equal(type(['1', '2', '00', '00']), '120000', 'thousands of sums in two taps');
+  assert.equal(type(['00']), '0', 'not "00" at the start');
+  assert.equal(type(['0', '00']), '0');
+  assert.equal(type(['5', '+', '00']), '5+0');
+  assert.equal(type(['1', 'dot', '00']), '1,00', 'after the separator both zeros stay');
+  assert.deepEqual(press('15', 1, 1, '00'), { value: '1005', caret: 3 }, 'at the caret');
+  assert.deepEqual(press('100', 0, 3, '00'), { value: '0', caret: 1 }, 'replaces the amount selected on focus');
+  assert.equal(press('9'.repeat(KEYPAD_MAX_LENGTH), KEYPAD_MAX_LENGTH, KEYPAD_MAX_LENGTH, '00'), null, 'not past the limit');
+  assert.equal(press('9'.repeat(KEYPAD_MAX_LENGTH - 1), KEYPAD_MAX_LENGTH - 1, KEYPAD_MAX_LENGTH - 1, '00').value.length, KEYPAD_MAX_LENGTH, 'one zero fits, one is typed');
+});
+
 test('decimal separator: one per number, "0," when no digit comes before it', () => {
   assert.equal(type(keys('.')), '0,');
   assert.equal(type(keys('1.5')), '1,5');
@@ -152,7 +165,9 @@ function random(seed) {
 }
 const pick = (rnd, list) => list[Math.floor(rnd() * list.length)];
 // Digits come up more often, as in real typing
-const WEIGHTED = [...EDIT_KEYS.filter(key => key !== 'clear'), '1', '2', '5', '0', '9', 'dot', 'back'];
+// Brackets have no button any more but still work when typed, so they are fuzzed too
+const ALL_KEYS = [...EDIT_KEYS, 'paren'];
+const WEIGHTED = [...ALL_KEYS.filter(key => key !== 'clear'), '1', '2', '5', '0', '9', 'dot', 'back'];
 
 test('random typing at the end always leaves a well-formed calculation', () => {
   const rnd = random(20261122);
@@ -194,7 +209,7 @@ test('random typing anywhere, with selections, never breaks the field', () => {
     for (let n = Math.floor(rnd() * 40); n >= 0; n--) {
       const a = Math.floor(rnd() * (value.length + 1));
       const b = rnd() < 0.8 ? a : Math.floor(rnd() * (value.length + 1));
-      const next = applyKey({ value, start: a, end: b }, pick(rnd, EDIT_KEYS), { decimal: rnd() < 0.5 ? ',' : '.' });
+      const next = applyKey({ value, start: a, end: b }, pick(rnd, ALL_KEYS), { decimal: rnd() < 0.5 ? ',' : '.' });
       if (!next) continue;
       assert.ok(next.caret >= 0 && next.caret <= next.value.length);
       value = next.value;
